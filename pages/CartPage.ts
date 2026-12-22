@@ -1,43 +1,67 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 import { BasePage } from './BasePage';
 
+function money(text: string): number {
+  const match = text.match(/(\d+(?:[ ,.]\d{3})*(?:[.,]\d{1,2})?)/);
+  if (!match) {
+    throw new Error('No price found in cart: ' + text);
+  }
+  const compact = match[1].replace(/\s/g, '');
+  const comma = compact.lastIndexOf(',');
+  const dot = compact.lastIndexOf('.');
+  const separator = Math.max(comma, dot);
+  const fraction = separator >= 0 ? compact.slice(separator + 1) : '';
+  const normalized = fraction.length === 2 || fraction.length === 1
+    ? compact.slice(0, separator).replace(/[.,]/g, '') + '.' + fraction
+    : compact.replace(/[.,]/g, '');
+  return Number(normalized);
+}
+
 export class CartPage extends BasePage {
-  private readonly cartQty: Locator;
-  private readonly cartSubtotals: Locator;
-  private readonly cartTotal: Locator;
-  private readonly removeButton: Locator;
+  private readonly quantity: Locator;
+  private readonly subtotals: Locator;
+  private readonly total: Locator;
+  private readonly removeButtons: Locator;
+  private readonly rows: Locator;
 
   constructor(page: Page) {
     super(page);
-    this.cartQty = this.page.locator('.order-qty > .o-value');
-    this.cartSubtotals = this.page.locator('.tbl-row > .subtotal');
-    this.cartTotal = this.page.locator('.order-total > .o-value');
-    this.removeButton = this.page.locator('.icon-remove');
+    this.quantity = page.locator('.order-qty > .o-value');
+    this.subtotals = page.locator('.tbl-row > .subtotal');
+    this.total = page.locator('.order-total > .o-value');
+    this.removeButtons = page.locator('.icon-remove');
+    this.rows = page.locator('.tbl-row');
   }
 
-  async verifyCartCount(expectedCount: number) {
-    await expect(this.cartQty).toContainText(expectedCount.toString());
+  async verifyCartCount(count: number): Promise<void> {
+    await expect(this.quantity).toContainText(String(count));
+    await expect(this.subtotals).toHaveCount(count);
   }
 
-  async verifyCartSumIsCorrect() {
-    const cartItems = await this.cartSubtotals.all();
-
-    let cartItemsSum = 0;
-
-    for (const item of cartItems) {
-      const text = await item.textContent();
-      const price = Number((text || '').replace(/[^0-9.,]+/g, '').replace(',', '.')) || 0;
-      cartItemsSum += price;
-    }
-
-    const basketSumTotalText = await this.cartTotal.textContent();
-    const basketSumTotal = Number((basketSumTotalText || '').replace(/[^0-9.,]+/g, '').replace(',', '.')) || 0;
-
-    expect(basketSumTotal).toBeCloseTo(cartItemsSum, 2);
-    return cartItemsSum;
+  async verifyDistinctHarryPotterItems(): Promise<void> {
+    await this.verifyCartCount(2);
+    const titles = await this.page.getByRole('link', { name: /Harry Potter/i }).allTextContents();
+    expect(new Set(titles.map(text => text.trim()).filter(Boolean)).size).toBeGreaterThan(1);
   }
 
-  async removeItemByIndex(index: number) {
-    await this.removeButton.nth(index).click();
+  async verifyCartSumIsCorrect(): Promise<number> {
+    const itemPrices = await this.subtotals.allTextContents();
+    expect(itemPrices.length).toBeGreaterThan(0);
+    const sum = itemPrices.reduce((acc, item) => acc + money(item), 0);
+    const displayed = money(await this.total.innerText());
+    expect(displayed).toBeCloseTo(sum, 2);
+    return sum;
+  }
+
+  async removeFirstItem(): Promise<string> {
+    const text = await this.rows.first().innerText();
+    await this.removeButtons.first().click();
+    return text;
+  }
+
+  async verifyRemovedAndTotalDecreased(previousTotal: number): Promise<void> {
+    await this.verifyCartCount(1);
+    const currentTotal = await this.verifyCartSumIsCorrect();
+    expect(currentTotal).toBeLessThan(previousTotal);
   }
 }
