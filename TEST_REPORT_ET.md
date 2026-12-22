@@ -30,6 +30,20 @@ Kõik kuus testifaili on tõelised brauseritestid ja nõuavad juurdepääsu said
 
 Diagnostika: https://github.com/ArtemipavlJusovski/playwright-kriso/actions/runs/51088336254
 
+## GitHub Actionsi tegelik tulemus
+
+CI jooks: https://github.com/ArtemipavlJusovski/playwright-kriso/actions/runs/51090002950
+
+- npm ci: **PASS**
+- TypeScript: **PASS** (npx tsc --noEmit)
+- Chromiumi installimine (Ubuntu 24.04): **PASS**
+- Reaalsed E2E testid: **BLOCKED / FAIL**, sest Kriso.ee kuvab 403 turvapiirangu lehte.
+- 31 testijuhtu leiti; 6 esimest (üks igas kuuest failist) ebaõnnestusid beforeAll veebilehe ligipääsu kontrollis, 25 jäid käivitamata. Seega ei ole saadud valideerida ülejäänud ostukorvi/filtrite funktsiooni.
+- HTML-raport koos kuvatõmmistega laaditi üles: https://github.com/ArtemipavlJusovski/playwright-kriso/actions/runs/51090002950/artifacts/17561575510
+
+Tulemuste esitamisel ei tohi nimetada E2E teste läbituks, kuigi kood läbib TypeScripti kontrolli.
+
+
 Mallide TODO-kohad on täidetud, kuid pärast saidi ligipääsu taastumist tuleb päris UI-l kontrollida semantilisi lokaatoreid ja vajaduse korral parandada neid enne lõplikku esitamist. Flat korvitestis on veel algse malli CSS-klassi põhised summa ja koguse lokaatoreid – need tuleb asendada ligipääsetavate semantiliste lokaatoreidega, kui veebilehe markup seda võimaldab.
 
 **Õpetaja esitamisnõue:** Pull Request originaalrepositooriumisse JA edukalt läbitud CI jooksu link PR kirjelduses. Nõutud edukat CI-d ei ole veel saavutatud, seega pole ülesanded hindamiseks lõplikult esitatud. Lahendus on testida kooli/arvuti võrgus, kus Kriso avaneb, või saada õpetajalt juhis lubatud testimiskeskkonna kohta.
