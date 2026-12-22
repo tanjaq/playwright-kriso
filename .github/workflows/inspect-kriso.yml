@@ -1,0 +1,31 @@
+name: Kriso browser reconnaissance
+
+on:
+  push:
+    branches:
+      - coursework/kriso-playwright
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Inspect live Kriso site
+        run: node scripts/inspect-kriso.cjs 2>&1 | tee diagnostic-output.txt
+        timeout-minutes: 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kriso-diagnostic
+          path: |
+            diagnostic-output.txt
+            diagnostic-results/
+          retention-days: 7
