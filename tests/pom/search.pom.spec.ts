@@ -1,54 +1,41 @@
-/**
- * Part II — Page Object Model tests
- * Test suite: Search for Books by Keywords
- *
- * Rules:
- *   - No raw selectors in test files — all locators live in page classes
- *   - Use only: getByRole, getByText, getByPlaceholder, getByLabel
- */
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { test, expect, Page, BrowserContext } from '@playwright/test';
 import { HomePage } from '../../pages/HomePage';
 
-let page: Page;
-let homePage: HomePage;
+test.describe.configure({ mode: 'serial' });
 
-test.describe('Search for Books by Keywords (POM)', () => {
+test.describe('Task 2: keyword and ISBN search (POM)', () => {
+  let context: BrowserContext;
+  let page: Page;
+  let home: HomePage;
 
   test.beforeAll(async ({ browser }) => {
-      const context = await browser.newContext();
-      page = await context.newPage();
-  
-      homePage = new HomePage(page);
-  
-      await homePage.openUrl();
-      await homePage.acceptCookies();
-    });
-  
-    test.afterAll(async () => {
-      await page.context().close();
-    });
-  
-    test('Test logo is visible', async () => {
-      await homePage.verifyLogo();
-    }); 
-
-    test('Test no products found', async () => {
-      await homePage.searchByKeyword('jaslkfjalskjdkls');
-      await homePage.verifyNoProductsFoundMessage();
-    });
-
-    test('Test search results contain keyword', async () => {
-    await homePage.searchByKeyword('tolkien');
-    await homePage.verifyResultsCountMoreThan(1)
-
-    //TODO check results contain keyword
+    context = await browser.newContext({ locale: 'et-EE' });
+    page = await context.newPage();
+    home = new HomePage(page);
+    await home.openUrl();
+    await home.acceptCookies();
   });
 
-    test('Test search by ISBN', async () => {
-    await homePage.searchByKeyword('9780307588371');
-
-    //TODO check correct book is shown
+  test.afterAll(async () => {
+    await context?.close();
   });
 
+  test('homepage has a visible Kriso logo', async () => {
+    await home.verifyLogo();
+  });
+
+  test('unknown keyword returns a no-results message', async () => {
+    await home.searchByKeyword('xqzwmfkj');
+    await home.verifyNoProductsFoundMessage();
+  });
+
+  test('tolkien returns several matching products', async () => {
+    await home.searchByKeyword('tolkien');
+    await home.verifyTolkienResults();
+  });
+
+  test('ISBN 9780307588371 finds Gone Girl', async () => {
+    await home.searchByKeyword('9780307588371');
+    await home.verifyISBNResult();
+  });
 });

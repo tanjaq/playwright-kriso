@@ -1,61 +1,60 @@
-/**
- * Part I — Flat tests (no POM)
- * Test suite: Search for Books by Keywords
- *
- * Rules:
- *   - Use only: getByRole, getByText, getByPlaceholder, getByLabel
- *   - No CSS class selectors, no XPath
- *
- * Tip: run `npx playwright codegen https://www.kriso.ee` to discover selectors.
- */
-import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { test, expect, Page, BrowserContext } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
 
-let page: Page;
+test.describe('Task 1: keyword and ISBN search (flat)', () => {
+  let context: BrowserContext;
+  let page: Page;
 
-test.describe('Search for Books by Keywords', () => {
+  async function search(keyword: string): Promise<void> {
+    await page.getByRole('textbox', { name: /Pealkiri|ISBN/i }).first().fill(keyword);
+    await page.getByRole('button', { name: /Search|Otsi/i }).first().click();
+  }
 
-    test.beforeAll(async ({ browser }) => {
-      const context = await browser.newContext();
-      page = await context.newPage();
-  
-      await page.goto('https://www.kriso.ee/');
-      await page.getByRole('button', { name: 'Nõustun' }).click();
+  test.beforeAll(async ({ browser }) => {
+    context = await browser.newContext({ locale: 'et-EE' });
+    page = await context.newPage();
+    await page.goto('https://www.kriso.ee/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/Access restricted|Ligipääs on piiratud/i).first()).toHaveCount(0);
+    const consent = page.getByRole('button', { name: /Nõustun/i });
+    if (await consent.isVisible().catch(() => false)) await consent.click();
+  });
+
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test('homepage identifies Kriso bookshop', async () => {
+    await expect(page).toHaveTitle(/kriso/i);
+  });
+
+  test('unknown keyword xqzwmfkj displays no results', async () => {
+    await search('xqzwmfkj');
+    await expect(page.getByText(
+      /Teie poolt sisestatud märksõnale vastavat raamatut ei leitud/i
+    )).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Lisa ostukorvi' })).toHaveCount(0);
+  });
+
+  test('tolkien returns several products containing the keyword', async () => {
+    await search('tolkien');
+    const matchingTitles = page.getByRole('link', { name: /tolkien/i });
+    expect(await matchingTitles.count()).toBeGreaterThan(1);
+    await expect(matchingTitles.first()).toBeVisible();
+
+    // Each result represented by a list item with an add-to-cart action must
+    // contain the keyword in its title or description (not just the search box).
+    const resultItems = page.getByRole('listitem').filter({
+      has: page.getByRole('link', { name: 'Lisa ostukorvi' })
     });
-  
-    test.afterAll(async () => {
-      await page.context().close();
-    });
-
-    test('Test logo is visible', async () => {
-      const logo = page.locator('.logo-icon');
-      await expect(logo).toBeVisible();
-    }); 
-
-  test('Test no products found', async () => {
-    await page.locator('#top-search-text').click();
-    await page.locator('#top-search-text').fill('jaslkfjalskjdkls');
-    await page.locator('#top-search-btn-wrap').click();
-
-    await expect(page.locator('.msg.msg-info')).toContainText('Teie poolt sisestatud märksõnale vastavat raamatut ei leitud. Palun proovige uuesti!');
+    expect(await resultItems.count()).toBeGreaterThan(1);
+    for (const item of await resultItems.all()) {
+      expect(await item.innerText()).toMatch(/tolkien/i);
+    }
   });
 
-    test('Test search results contain keyword', async () => {
-    await page.locator('#top-search-text').click();
-    await page.locator('#top-search-text').fill('tolkien');
-    await page.locator('#top-search-btn-wrap').click();
-
-    //TODO check results contain keyword
+  test('ISBN 9780307588371 finds Gone Girl', async () => {
+    await search('9780307588371');
+    await expect(page.getByRole('link', { name: /Gone Girl/i }).first()).toBeVisible();
   });
-
-    test('Test search by ISBN', async () => {
-    await page.locator('#top-search-text').click();
-    await page.locator('#top-search-text').fill('9780307588371');
-    await page.locator('#top-search-btn-wrap').click();
-
-    //TODO check correct book is shown
-  });
-
 });

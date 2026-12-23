@@ -1,9 +1,8 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 import { BasePage } from './BasePage';
 import { CartPage } from './CartPage';
 
 export class HomePage extends BasePage {
-  private readonly url = 'https://www.kriso.ee/';
   private readonly resultsTotal: Locator;
   private readonly addToCartLink: Locator;
   private readonly addToCartMessage: Locator;
@@ -14,47 +13,69 @@ export class HomePage extends BasePage {
 
   constructor(page: Page) {
     super(page);
-    this.resultsTotal = this.page.locator('.sb-results-total');
-    this.addToCartLink = this.page.getByRole('link', { name: 'Lisa ostukorvi' });
-    this.addToCartMessage = this.page.locator('.item-messagebox');
-    this.cartCount = this.page.locator('.cart-products');
-    this.backButton = this.page.locator('.cartbtn-event.back');
-    this.forwardButton = this.page.locator('.cartbtn-event.forward');
-    this.noResultsMessage = this.page.locator('.msg.msg-info');
+    this.resultsTotal = page.locator('.sb-results-total');
+    this.addToCartLink = page.getByRole('link', { name: 'Lisa ostukorvi' });
+    this.addToCartMessage = page.getByText(/Toode lisati ostukorvi/i);
+    this.cartCount = page.locator('.cart-products');
+    this.backButton = page.locator('.cartbtn-event.back');
+    this.forwardButton = page.locator('.cartbtn-event.forward');
+    this.noResultsMessage = page.getByText(
+      /Teie poolt sisestatud märksõnale vastavat raamatut ei leitud/i
+    );
   }
 
-  async openUrl() {
-    await this.page.goto(this.url);
+  async openUrl(): Promise<void> {
+    await this.page.goto('https://www.kriso.ee/', { waitUntil: 'domcontentloaded' });
+    await this.assertStoreAccessible();
   }
 
-  async verifyResultsCountMoreThan(minCount: number) {
-    const resultsText = await this.resultsTotal.textContent();
-    const total = Number((resultsText || '').replace(/\D/g, '')) || 0;
-    expect(total).toBeGreaterThan(minCount);
+  async verifyNoProductsFoundMessage(): Promise<void> {
+    await expect(this.noResultsMessage).toBeVisible();
+    await expect(this.addToCartLink).toHaveCount(0);
   }
 
-  async addToCartByIndex(index: number) {
+  async resultCount(): Promise<number> {
+    await expect(this.resultsTotal).toBeVisible();
+    const text = await this.resultsTotal.innerText();
+    const count = Number(text.replace(/[^0-9]/g, ''));
+    expect(count).toBeGreaterThanOrEqual(0);
+    return count;
+  }
+
+  async verifyResultsCountMoreThan(minimum: number): Promise<void> {
+    expect(await this.resultCount()).toBeGreaterThan(minimum);
+  }
+
+  async verifyTolkienResults(): Promise<void> {
+    await this.verifyResultsCountMoreThan(1);
+    const matchingTitles = this.page.getByRole('link', { name: /tolkien/i });
+    expect(await matchingTitles.count()).toBeGreaterThan(1);
+    await expect(matchingTitles.first()).toBeVisible();
+  }
+
+  async verifyISBNResult(): Promise<void> {
+    await expect(this.page.getByRole('link', { name: /Gone Girl/i }).first()).toBeVisible();
+  }
+
+  async addToCartByIndex(index: number): Promise<void> {
+    await expect(this.addToCartLink.nth(index)).toBeVisible();
     await this.addToCartLink.nth(index).click();
   }
 
-  async verifyAddToCartMessage() {
-    await expect(this.addToCartMessage).toContainText('Toode lisati ostukorvi');
+  async verifyAddToCartMessage(): Promise<void> {
+    await expect(this.addToCartMessage).toBeVisible();
   }
 
-  async verifyCartCount(expectedCount: number) {
-    await expect(this.cartCount).toContainText(expectedCount.toString());
+  async verifyCartCount(count: number): Promise<void> {
+    await expect(this.cartCount).toContainText(String(count));
   }
 
-  async goBackFromCart() {
+  async goBackFromCart(): Promise<void> {
     await this.backButton.click();
   }
 
-  async openShoppingCart() {
+  async openShoppingCart(): Promise<CartPage> {
     await this.forwardButton.click();
     return new CartPage(this.page);
-  }
-
-  async verifyNoProductsFoundMessage() {
-    await expect(this.noResultsMessage).toContainText('Teie poolt sisestatud märksõnale vastavat raamatut ei leitud. Palun proovige uuesti!');
   }
 }
